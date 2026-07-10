@@ -52,24 +52,7 @@ the app itself. **Rada's methodology is validated against this dataset as
 a proof of concept; it is designed to be pointed at a real operator's live
 data, not presented as already-proven on live Tanzanian courier data.**
 
-## Build log
 
-This repo is built and committed in stages so the history reflects real
-incremental work:
-
-1. Project scaffold + README + data disclosure
-2. Data loading & cleaning core (`core/data.py`)
-3. Courier & zone performance metrics (`core/metrics.py`)
-4. GPS-integrity triage logic (`core/integrity.py`)
-5. Streamlit UI shell + design system (`app.py`, `.streamlit/`)
-6. Wired dashboard: Overview, Courier Leaderboard, Integrity Triage, Zones
-7. Polish, empty/error states, README finalization
-
-## Stack
-
-Python, pandas, Streamlit, Plotly. No model training required for v1 — this
-is a metrics-and-rules tool by design, which keeps every number on screen
-explainable under questioning.
 
 ## Run locally
 
