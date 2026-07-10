@@ -57,9 +57,8 @@ def load_and_clean(path_or_buffer) -> pd.DataFrame:
     Adds:
       - receipt_time, sign_time as real datetimes
       - delivery_time_minutes: sign_time - receipt_time
-      - distance_km: receipt point -> delivery point (poi), the planned leg
-      - gps_deviation_km: sign-off point -> delivery point (poi), the
-        integrity signal (should be ~0 for a legitimate delivery)
+      - trip_distance_km: receipt point -> sign-off point, the courier's
+        actual traveled distance (see note below on why poi is not used)
     """
     df = pd.read_csv(path_or_buffer)
 
@@ -79,12 +78,19 @@ def load_and_clean(path_or_buffer) -> pd.DataFrame:
     # Drop physically impossible rows: negative or absurdly long durations
     df = df[(df["delivery_time_minutes"] > 0) & (df["delivery_time_minutes"] < 60 * 24 * 3)]
 
-    df["distance_km"] = _haversine_km(
-        df["receipt_lat"], df["receipt_lng"], df["poi_lat"], df["poi_lng"]
-    )
-
-    df["gps_deviation_km"] = _haversine_km(
-        df["sign_lat"], df["sign_lng"], df["poi_lat"], df["poi_lng"]
+    # NOTE: poi_lat/poi_lng were originally intended as the delivery point,
+    # with the idea of measuring courier GPS deviation against it. Data
+    # inspection showed poi coordinates are decorrelated from receipt/sign
+    # coordinates for the same order (routinely hundreds of km apart, which
+    # is not a plausible last-mile trip) — so poi is not usable as a
+    # per-order ground-truth destination in this dataset. Retained in the
+    # frame for reference but not used in any metric below.
+    #
+    # The reliable, self-consistent signal is the courier's actual traveled
+    # distance: receipt point -> sign-off point. Mean ~5.8km, max ~15km
+    # across all five cities — a believable last-mile trip distance.
+    df["trip_distance_km"] = _haversine_km(
+        df["receipt_lat"], df["receipt_lng"], df["sign_lat"], df["sign_lng"]
     )
 
     df["receipt_hour"] = df["receipt_time"].dt.hour

@@ -22,14 +22,14 @@ def courier_leaderboard(df: pd.DataFrame, sla_minutes: int = DEFAULT_SLA_MINUTES
     """Per-courier performance table, ranked worst-to-best by on-time rate.
 
     Columns: delivery_user_id, orders, median_minutes, on_time_rate,
-    avg_distance_km, integrity_flag_rate
+    avg_trip_distance_km, integrity_flag_rate
     """
     g = df.groupby("delivery_user_id")
 
     out = g.agg(
         orders=("order_id", "count"),
         median_minutes=("delivery_time_minutes", "median"),
-        avg_distance_km=("distance_km", "mean"),
+        avg_trip_distance_km=("trip_distance_km", "mean"),
     ).reset_index()
 
     on_time = (
@@ -47,7 +47,7 @@ def courier_leaderboard(df: pd.DataFrame, sla_minutes: int = DEFAULT_SLA_MINUTES
         out = out.merge(flag_rate, on="delivery_user_id")
 
     out["median_minutes"] = out["median_minutes"].round(1)
-    out["avg_distance_km"] = out["avg_distance_km"].round(2)
+    out["avg_trip_distance_km"] = out["avg_trip_distance_km"].round(2)
     out["on_time_rate"] = (out["on_time_rate"] * 100).round(1)
     if "integrity_flag_rate" in out.columns:
         out["integrity_flag_rate"] = (out["integrity_flag_rate"] * 100).round(1)
@@ -70,12 +70,12 @@ def zone_efficiency(df: pd.DataFrame) -> pd.DataFrame:
     out = g.agg(
         orders=("order_id", "count"),
         median_minutes=("delivery_time_minutes", "median"),
-        avg_distance_km=("distance_km", "mean"),
+        avg_trip_distance_km=("trip_distance_km", "mean"),
         cities=("from_city_name", lambda s: s.mode().iat[0] if not s.mode().empty else "—"),
     ).reset_index()
 
     out["median_minutes"] = out["median_minutes"].round(1)
-    out["avg_distance_km"] = out["avg_distance_km"].round(2)
+    out["avg_trip_distance_km"] = out["avg_trip_distance_km"].round(2)
     out = out[out["orders"] >= 10]
 
     return out.sort_values("median_minutes", ascending=False).reset_index(drop=True)
