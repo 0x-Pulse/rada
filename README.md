@@ -26,10 +26,21 @@ Rada narrows that down on purpose:
   median delivery time, order volume) — grounded in `delivery_user_id`
   rather than a self-referential quantile threshold.
 - **GPS-integrity triage** replaces "detect anomalous delivery time" with
-  a single, defensible rule: how far is the recorded sign-off location from
-  the actual delivery point? That's a direct proxy for disputed or
-  fraudulent delivery confirmations — a real line item, not an abstract
-  anomaly score.
+  a single, defensible rule: how does this order's courier trip distance
+  (receipt point → sign-off point) compare to the rest of the fleet? That's
+  a direct proxy for disputed or fraudulent delivery confirmations — a real
+  line item, not an abstract anomaly score.
+
+> **Build note:** the original design compared the sign-off point to the
+> dataset's `poi_lat/poi_lng` field (assumed to be the labeled delivery
+> address) and flagged anything more than ~1km away. Smoke-testing against
+> the real data showed `poi` is routinely hundreds of km from the
+> receipt/sign coordinates for the same order — not a plausible last-mile
+> trip, and not usable as ground truth. That's documented in the
+> `core/integrity.py` module rather than quietly fixed and hidden: the
+> signal now compares each order's receipt→sign trip distance to the
+> fleet's own distribution (percentile-based), which is a weaker but
+> honest claim — "unusual for this fleet," not "GPS-verified fraud."
 
 ## Data disclosure
 
