@@ -3,10 +3,30 @@ version: "3.8"
 services:
   rada:
     build: .
+    command: ["streamlit", "run", "app.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true"]
     ports:
       - "8501:8501"
     volumes:
-      # Mount your real operator data here instead of baking it into the
-      # image. The app also accepts an upload directly in the sidebar.
-      - ./data:/app/data:ro
+      - ./data:/app/data
+      - ./config:/app/config
+    environment:
+      # Set these for real alerting (see pages/2_Get_Started.py)
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID:-}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN:-}
+      - TWILIO_FROM_NUMBER=${TWILIO_FROM_NUMBER:-}
+      - RADA_API_KEYS=${RADA_API_KEYS:-demo:demo-key-change-me}
+      - RADA_COOKIE_SECRET=${RADA_COOKIE_SECRET:-}
+    depends_on:
+      - ingest-api
+    restart: unless-stopped
+
+  ingest-api:
+    build: .
+    command: ["uvicorn", "ingest_api:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - RADA_API_KEYS=${RADA_API_KEYS:-demo:demo-key-change-me}
     restart: unless-stopped

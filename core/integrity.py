@@ -56,9 +56,9 @@ def triage_queue(df: pd.DataFrame, limit: int = 50) -> pd.DataFrame:
     dispatcher to review. Sorted worst first."""
     cols = [
         "order_id",
-        "delivery_user_id",
-        "from_city_name",
-        "from_dipan_id",
+        "courier_id",
+        "city",
+        "depot_id",
         "receipt_time",
         "sign_time",
         "trip_distance_km",

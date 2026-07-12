@@ -6,7 +6,7 @@ def test_courier_leaderboard_excludes_low_volume(raw_csv_buffer):
     df = load_and_clean(raw_csv_buffer)
     board = courier_leaderboard(df, sla_minutes=90)
     # both couriers have exactly 5 orders, the minimum -- should be included
-    assert set(board["delivery_user_id"]) == {"courier_1", "courier_2"}
+    assert set(board["courier_id"]) == {"courier_1", "courier_2"}
 
 
 def test_courier_leaderboard_on_time_rate_uses_fixed_sla(raw_csv_buffer):
@@ -14,8 +14,8 @@ def test_courier_leaderboard_on_time_rate_uses_fixed_sla(raw_csv_buffer):
     # SLA of 15 minutes should push on-time rates down sharply vs. SLA of 200
     board_strict = courier_leaderboard(df, sla_minutes=15)
     board_loose = courier_leaderboard(df, sla_minutes=200)
-    strict_rate = board_strict.set_index("delivery_user_id")["on_time_rate"]["courier_1"]
-    loose_rate = board_loose.set_index("delivery_user_id")["on_time_rate"]["courier_1"]
+    strict_rate = board_strict.set_index("courier_id")["on_time_rate"]["courier_1"]
+    loose_rate = board_loose.set_index("courier_id")["on_time_rate"]["courier_1"]
     assert loose_rate >= strict_rate
 
 

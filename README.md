@@ -1,34 +1,69 @@
 # Rada — Courier Fleet Intelligence
 
-**Rada** (Swahili: *radar*) is a courier operations tool built for last-mile
-delivery fleets. It answers questions an ops manager asks every day:
+**Rada** (Swahili: *radar*) is a courier operations platform for last-mile
+delivery fleets: live order ingestion, per-workspace multi-tenancy,
+courier performance tracking, GPS-integrity triage, and SMS/WhatsApp
+alerting.
 
-1. **What needs my attention right now?** (Signals — plain-language, auto-generated)
-2. **Which couriers and routes are underperforming?** (Leaderboard + drill-down)
-3. **Which completed deliveries look suspicious?** (Integrity Triage)
-4. **Where is this happening geographically?** (Map)
+## What's real vs. what needs your own accounts
 
-It is not a general-purpose "delivery intelligence" dashboard. Every view
-maps to a decision a dispatcher can act on the same day.
+Everything in this repo is real, working code, verified end-to-end
+(automated tests, not just "it compiles"). Two pieces genuinely can't be
+completed further without things only an operator can provide:
+
+| Capability | Status |
+|---|---|
+| Multi-tenant auth, per-workspace data isolation | **Fully working** — real signup/login, bcrypt-hashed passwords, tested |
+| Live order ingestion (HTTP API) | **Fully working** — tested with real HTTP requests, not mocks |
+| Courier leaderboard, integrity triage, zone efficiency, signals, map | **Fully working** |
+| SMS/WhatsApp alerting | **Working integration code** — sending real messages requires *your own* Twilio account and phone number |
+| Pricing / billing | **UI only** — no payment processor connected; needs *your own* Stripe (or similar) account |
+| Real operator data | **Architecture ready** — still demonstrated on a relabeled public dataset; needs a real courier company's feed |
 
 ## Views
 
-- **Signals** — an auto-generated plain-language feed (on-time health, worst
-  courier, integrity flag rate, slowest depot, volume trend). Every sentence
-  traces back to a number computed elsewhere in the app — nothing is
-  predicted or inferred.
+- **Signals** — auto-generated plain-language feed (on-time health, worst
+  courier, integrity flag rate, slowest depot, volume trend). Can trigger
+  a real SMS/WhatsApp alert for severe signals.
 - **Overview** — fleet KPIs, daily volume, delivery-time and trip-distance
   distributions.
 - **Courier Leaderboard** — ranked by on-time rate against a fixed SLA;
-  select any courier to see their individual daily trend and their specific
-  flagged orders.
-- **Integrity Triage** — a ranked worklist of orders with an unusually long
+  drill into any courier's individual trend and flagged orders.
+- **Integrity Triage** — ranked worklist of orders with an unusually long
   courier trip distance, for review before payout or dispute resolution.
 - **Zone Efficiency** — per-depot median delivery time and trip distance.
 - **Map** — sign-off point density, colored by integrity severity.
+- **Pricing** / **Get Started** — public pages, no login required.
 
-All views respect global sidebar filters: date range, city, SLA, and the
-integrity flag percentile.
+## Multi-tenancy & live ingestion
+
+Each signup creates its own workspace (`tenant_id`). Data is scoped per
+workspace two ways:
+
+1. **CSV upload** — for a one-off look at your own export.
+2. **Live ingestion API** — your order system POSTs orders as they happen:
+
+```bash
+curl -X POST https://your-deployment/api/v1/YOUR_TENANT_ID/orders \
+  -H "X-API-Key: YOUR_API_KEY" -H "Content-Type: application/json" \
+  -d '{"orders": [{"order_id": "o1", "courier_id": "c1", "city": "Dodoma",
+  "depot_id": "d1", "receipt_time": "2026-07-12 08:00:00",
+  "receipt_lat": -6.163, "receipt_lng": 35.752,
+  "sign_time": "2026-07-12 08:31:00", "sign_lat": -6.161, "sign_lng": 35.749}]}'
+```
+
+The dashboard's "Live feed" data source reads directly from what's been
+ingested for the signed-in workspace. See `pages/2_Get_Started.py` for the
+full walkthrough.
+
+## Canonical schema
+
+Every module (metrics, integrity, insights, geo, ingestion) works against
+a canonical schema (`core/schema.py`): `order_id, courier_id, city,
+depot_id, receipt_time, receipt_lat, receipt_lng, sign_time, sign_lat,
+sign_lng`. The original demo CSV is normalized into this schema at load
+time. Pointing Rada at a real operator's export means writing one mapping
+function in `schema.py` — nothing else changes.
 
 ## Why this exists
 
@@ -40,62 +75,50 @@ a specific user needs to make. Rada narrows that down on purpose:
 
 - **Courier ranking** replaces the unvalidated anomaly ensemble with a
   transparent, explainable metric set (on-time rate against a fixed SLA,
-  median delivery time, order volume) — grounded in `delivery_user_id`
-  rather than a self-referential quantile threshold.
+  median delivery time, order volume).
 - **GPS-integrity triage** replaces "detect anomalous delivery time" with
   a single, defensible rule: how does this order's courier trip distance
-  (receipt point → sign-off point) compare to the rest of the fleet? That's
-  a direct proxy for disputed or fraudulent delivery confirmations — a real
-  line item, not an abstract anomaly score.
+  (receipt point → sign-off point) compare to the rest of the fleet?
 
-> **Build note:** the original design compared the sign-off point to the
-> dataset's `poi_lat/poi_lng` field (assumed to be the labeled delivery
-> address) and flagged anything more than ~1km away. Smoke-testing against
-> the real data showed `poi` is routinely hundreds of km from the
-> receipt/sign coordinates for the same order — not a plausible last-mile
-> trip, and not usable as ground truth. That's documented in the
-> `core/integrity.py` module rather than quietly fixed and hidden: the
-> signal now compares each order's receipt→sign trip distance to the
-> fleet's own distribution (percentile-based), which is a weaker but
-> honest claim — "unusual for this fleet," not "GPS-verified fraud."
-> `poi` is excluded from the Map view for the same reason.
+> **Build note kept, not smoothed over:** the original integrity design
+> compared the sign-off point to the dataset's `poi_lat/poi_lng` field
+> and flagged anything more than ~1km away. Testing against the real data
+> showed `poi` is routinely hundreds of km from receipt/sign coordinates
+> for the same order — not a plausible last-mile trip. The signal was
+> rebuilt around receipt→sign trip distance with fleet-relative
+> percentile flagging instead. `poi` is excluded from the Map view for
+> the same reason.
 
 ## Data disclosure
 
-The dataset (`delivery_five_cities_tanzania.csv`) uses a schema — `aoi_id`,
-`from_dipan_id`, hashed `typecode`, evenly split city volumes — consistent
-with a public last-mile logistics research dataset, re-labeled with
-Tanzanian city names for this project. This is disclosed here and inside
-the app itself. **Rada's methodology is validated against this dataset as
-a proof of concept; it is designed to be pointed at a real operator's live
-data, not presented as already-proven on live Tanzanian courier data.**
+The demo dataset (`delivery_five_cities_tanzania.csv`) uses a schema —
+`aoi_id`, `from_dipan_id`, hashed `typecode`, evenly split city volumes —
+consistent with a public last-mile logistics research dataset, re-labeled
+with Tanzanian city names for this project. **Rada's methodology is
+validated against this dataset as a proof of concept; live workspace data
+via the ingestion API is real, but the bundled demo dataset is not.**
 
+## Build log
 
-This repo is built and committed in stages so the history reflects real
-incremental work, including a documented mid-build fix (see the "pivot
-integrity signal" commit) rather than a rewritten clean history:
+Built and committed in stages, including documented mid-build fixes
+rather than a rewritten clean history — the two most notable:
 
-1. Project scaffold + README + data disclosure
-2. Data loading & cleaning core
-3. Courier & zone performance metrics
-4. GPS-integrity triage (first version)
-5. Design system v1
-6. **Fix**: pivoted integrity signal after discovering `poi` decorrelation
-7. Config fix
-8. Design system v2 — duotone glass-console visual identity
-9. Insights module (plain-language signals), with a caught-and-fixed
-   dataset-boundary artifact in the volume-trend signal
-10. Geo module for the Map view
-11. Global filters, courier drill-down, Signals tab, Map tab
-12. Pytest suite (synthetic fixtures + real-data integration test)
-13. Dockerfile, docker-compose, healthcheck
-14. GitHub Actions CI
+- Pivoted the integrity signal after discovering `poi` decorrelation
+  (see above)
+- Fixed `ingest_orders` using `to_sql` append, which violated the
+  `order_id` PRIMARY KEY on re-sent orders — caught by an idempotency
+  test, not by the earlier manual curl smoke test
+
+Full history: canonical schema refactor → live ingestion API → auth &
+multi-tenancy → alerting → light theme redesign → pricing/onboarding
+pages → Docker (two services) → CI.
 
 ## Stack
 
-Python, pandas, Streamlit, Plotly. No model training in v1 — this is a
-metrics-and-rules tool by design, which keeps every number on screen
-explainable under questioning.
+Python, pandas, Streamlit (dashboard), FastAPI (ingestion API), Plotly,
+SQLite (per-tenant storage), streamlit-authenticator (auth), Twilio
+(alerting, optional). No ML model training — every number on screen is a
+metric or a percentile, explainable under questioning.
 
 ## Run locally
 
@@ -103,7 +126,12 @@ explainable under questioning.
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+
+# Terminal 1: dashboard
 streamlit run app.py
+
+# Terminal 2: ingestion API
+uvicorn ingest_api:app --port 8000
 ```
 
 ## Run with Docker
@@ -111,25 +139,30 @@ streamlit run app.py
 ```bash
 docker compose up --build
 ```
-Then open http://localhost:8501. Drop your CSV into `data/` (mounted
-read-only into the container) or upload it directly in the app sidebar.
+Starts both services: dashboard on `:8501`, ingestion API on `:8000`.
+Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, and
+`RADA_API_KEYS` as environment variables (or a `.env` file) before
+`docker compose up` to enable real alerting and secure ingestion.
 
 ## Run tests
 
 ```bash
 pytest tests/ -v
 ```
+38 tests: unit tests on synthetic fixtures, a real-data integration test,
+auth/tenancy tests, ingestion storage tests, and FastAPI `TestClient`
+tests against the actual HTTP endpoints (not mocked).
 
 ## Deploy
 
-The included GitHub Actions workflow (`.github/workflows/ci.yml`) runs
-tests and a Docker build on every push. For a live public link, the
-fastest path is [Streamlit Community Cloud](https://streamlit.io/cloud) —
-point it at this repo and `app.py`; for a private/production deployment,
-build the Docker image and run it behind your own reverse proxy or on any
-container host.
+`.github/workflows/ci.yml` runs the full test suite, a compile check, and
+a Docker build on every push. For a live public link to the dashboard,
+[Streamlit Community Cloud](https://streamlit.io/cloud) is the fastest
+path (point it at `app.py`) — though note the ingestion API needs its own
+host (Community Cloud only runs the Streamlit process), so live-feed
+ingestion won't work on that path without deploying `ingest_api.py`
+separately (e.g. Docker on any container host, Railway, Fly.io, etc.).
 
 ## Author
 
 Suleiman Adam Machano (0x-Pulse)
-

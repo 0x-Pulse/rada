@@ -55,7 +55,7 @@ def generate_signals(df: pd.DataFrame, sla_minutes: int) -> list[dict]:
         signals.append({
             "icon": "🟠",
             "text": (
-                f"Courier <b>{str(worst['delivery_user_id'])[:10]}…</b> has the lowest on-time rate "
+                f"Courier <b>{str(worst['courier_id'])[:10]}…</b> has the lowest on-time rate "
                 f"in the fleet at <b>{worst['on_time_rate']:.1f}%</b> across {int(worst['orders'])} "
                 f"orders — a coaching candidate, not necessarily a discipline case at this volume."
             ),
@@ -82,7 +82,7 @@ def generate_signals(df: pd.DataFrame, sla_minutes: int) -> list[dict]:
                 signals.append({
                     "icon": "🟣",
                     "text": (
-                        f"Depot <b>{str(slowest['from_dipan_id'])[:10]}…</b> ({slowest['cities']}) "
+                        f"Depot <b>{str(slowest['depot_id'])[:10]}…</b> ({slowest['cities']}) "
                         f"has a median delivery time of <b>{slowest['median_minutes']:.0f} min</b>, "
                         f"{ratio:.1f}× slower than the fastest depot — worth a routing or staffing look."
                     ),

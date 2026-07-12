@@ -29,7 +29,7 @@ def test_load_and_clean_raises_on_missing_columns():
         load_and_clean(bad_csv)
         assert False, "expected ValueError"
     except ValueError as e:
-        assert "missing required columns" in str(e).lower()
+        assert "missing expected columns" in str(e).lower()
 
 
 def test_haversine_zero_distance_same_point():
