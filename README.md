@@ -1,25 +1,42 @@
 # Rada — Courier Fleet Intelligence
 
 **Rada** (Swahili: *radar*) is a courier operations tool built for last-mile
-delivery fleets. It answers two questions an ops manager asks every morning:
+delivery fleets. It answers questions an ops manager asks every day:
 
-1. **Which couriers and routes are underperforming right now?**
-2. **Which completed deliveries look suspicious and need a second look before
-   payout or dispute resolution?**
+1. **What needs my attention right now?** (Signals — plain-language, auto-generated)
+2. **Which couriers and routes are underperforming?** (Leaderboard + drill-down)
+3. **Which completed deliveries look suspicious?** (Integrity Triage)
+4. **Where is this happening geographically?** (Map)
 
-It is not a general-purpose "delivery intelligence" dashboard. It is scoped
-to two things a dispatcher can act on today: a courier/zone performance
-leaderboard, and a GPS-integrity triage queue.
+It is not a general-purpose "delivery intelligence" dashboard. Every view
+maps to a decision a dispatcher can act on the same day.
+
+## Views
+
+- **Signals** — an auto-generated plain-language feed (on-time health, worst
+  courier, integrity flag rate, slowest depot, volume trend). Every sentence
+  traces back to a number computed elsewhere in the app — nothing is
+  predicted or inferred.
+- **Overview** — fleet KPIs, daily volume, delivery-time and trip-distance
+  distributions.
+- **Courier Leaderboard** — ranked by on-time rate against a fixed SLA;
+  select any courier to see their individual daily trend and their specific
+  flagged orders.
+- **Integrity Triage** — a ranked worklist of orders with an unusually long
+  courier trip distance, for review before payout or dispute resolution.
+- **Zone Efficiency** — per-depot median delivery time and trip distance.
+- **Map** — sign-off point density, colored by integrity severity.
+
+All views respect global sidebar filters: date range, city, SLA, and the
+integrity flag percentile.
 
 ## Why this exists
 
-Earlier work on this dataset (`tcra_competition.ipynb`, submitted for the
-TCRA hackathon, 2nd place) built a broad exploratory system: delivery-time
-prediction, a six-method anomaly ensemble, and a wide monitoring dashboard.
-It was good for demonstrating range under time pressure. It was not scoped
-to a specific decision a specific user needs to make.
-
-Rada narrows that down on purpose:
+Earlier work on this dataset (`tcra_competition.ipynb`, TCRA hackathon,
+2nd place) built a broad exploratory system: delivery-time prediction, a
+six-method anomaly ensemble, and a wide monitoring dashboard — good for
+demonstrating range under time pressure, not scoped to a specific decision
+a specific user needs to make. Rada narrows that down on purpose:
 
 - **Courier ranking** replaces the unvalidated anomaly ensemble with a
   transparent, explainable metric set (on-time rate against a fixed SLA,
@@ -41,6 +58,7 @@ Rada narrows that down on purpose:
 > signal now compares each order's receipt→sign trip distance to the
 > fleet's own distribution (percentile-based), which is a weaker but
 > honest claim — "unusual for this fleet," not "GPS-verified fraud."
+> `poi` is excluded from the Map view for the same reason.
 
 ## Data disclosure
 
@@ -55,29 +73,64 @@ data, not presented as already-proven on live Tanzanian courier data.**
 ## Build log
 
 This repo is built and committed in stages so the history reflects real
-incremental work:
+incremental work, including a documented mid-build fix (see the "pivot
+integrity signal" commit) rather than a rewritten clean history:
 
 1. Project scaffold + README + data disclosure
-2. Data loading & cleaning core (`core/data.py`)
-3. Courier & zone performance metrics (`core/metrics.py`)
-4. GPS-integrity triage logic (`core/integrity.py`)
-5. Streamlit UI shell + design system (`app.py`, `.streamlit/`)
-6. Wired dashboard: Overview, Courier Leaderboard, Integrity Triage, Zones
-7. Polish, empty/error states, README finalization
+2. Data loading & cleaning core
+3. Courier & zone performance metrics
+4. GPS-integrity triage (first version)
+5. Design system v1
+6. **Fix**: pivoted integrity signal after discovering `poi` decorrelation
+7. Config fix
+8. Design system v2 — duotone glass-console visual identity
+9. Insights module (plain-language signals), with a caught-and-fixed
+   dataset-boundary artifact in the volume-trend signal
+10. Geo module for the Map view
+11. Global filters, courier drill-down, Signals tab, Map tab
+12. Pytest suite (synthetic fixtures + real-data integration test)
+13. Dockerfile, docker-compose, healthcheck
+14. GitHub Actions CI
 
 ## Stack
 
-Python, pandas, Streamlit, Plotly. No model training required for v1 — this
-is a metrics-and-rules tool by design, which keeps every number on screen
+Python, pandas, Streamlit, Plotly. No model training in v1 — this is a
+metrics-and-rules tool by design, which keeps every number on screen
 explainable under questioning.
 
 ## Run locally
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
+## Run with Docker
+
+```bash
+docker compose up --build
+```
+Then open http://localhost:8501. Drop your CSV into `data/` (mounted
+read-only into the container) or upload it directly in the app sidebar.
+
+## Run tests
+
+```bash
+pytest tests/ -v
+```
+
+## Deploy
+
+The included GitHub Actions workflow (`.github/workflows/ci.yml`) runs
+tests and a Docker build on every push. For a live public link, the
+fastest path is [Streamlit Community Cloud](https://streamlit.io/cloud) —
+point it at this repo and `app.py`; for a private/production deployment,
+build the Docker image and run it behind your own reverse proxy or on any
+container host.
+
 ## Author
 
 Suleiman Adam Machano (0x-Pulse)
+

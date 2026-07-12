@@ -1,0 +1,12 @@
+version: "3.8"
+
+services:
+  rada:
+    build: .
+    ports:
+      - "8501:8501"
+    volumes:
+      # Mount your real operator data here instead of baking it into the
+      # image. The app also accepts an upload directly in the sidebar.
+      - ./data:/app/data:ro
+    restart: unless-stopped
