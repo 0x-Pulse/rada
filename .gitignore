@@ -7,3 +7,5 @@ venv/
 .streamlit/secrets.toml
 data/*.csv
 !data/.gitkeep
+.claude/
+.agents/
