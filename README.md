@@ -70,7 +70,6 @@ the app itself. **Rada's methodology is validated against this dataset as
 a proof of concept; it is designed to be pointed at a real operator's live
 data, not presented as already-proven on live Tanzanian courier data.**
 
-## Build log
 
 This repo is built and committed in stages so the history reflects real
 incremental work, including a documented mid-build fix (see the "pivot
